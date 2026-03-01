@@ -1,11 +1,7 @@
-import { AuthContext } from '../../auth/auth-context.interface';
+import { RequestUser } from '../../auth/auth.types';
 
-declare global {
-  namespace Express {
-    interface Request {
-      authContext?: AuthContext;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: RequestUser;
   }
 }
-
-export {};

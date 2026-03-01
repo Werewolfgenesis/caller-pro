@@ -1,21 +1,14 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { ProvidersModule } from '../providers/providers.module';
+import { StateMachineModule } from '../state-machine/state-machine.module';
+import { SupabaseModule } from '../supabase/supabase.module';
 import { CallsController } from './calls.controller';
 import { CallsService } from './calls.service';
-import { CallRepositoryService } from './call-repository.service';
-import { IntentClassifierService } from './intent-classifier.service';
-import { ScriptService } from './script.service';
-import { SimulationService } from './simulation.service';
-import { StateMachineService } from './state-machine.service';
 
 @Module({
+  imports: [AuthModule, SupabaseModule, ProvidersModule, StateMachineModule],
   controllers: [CallsController],
-  providers: [
-    CallsService,
-    CallRepositoryService,
-    IntentClassifierService,
-    ScriptService,
-    StateMachineService,
-    SimulationService,
-  ],
+  providers: [CallsService],
 })
 export class CallsModule {}

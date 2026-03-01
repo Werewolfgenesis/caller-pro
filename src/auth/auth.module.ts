@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
-import { JwtSupabaseGuard } from './jwt-supabase.guard';
+import { SupabaseModule } from '../supabase/supabase.module';
+import { SupabaseJwtGuard } from './supabase-jwt.guard';
 
 @Module({
-  providers: [JwtSupabaseGuard],
-  exports: [JwtSupabaseGuard],
+  imports: [SupabaseModule],
+  providers: [SupabaseJwtGuard],
+  exports: [SupabaseJwtGuard],
 })
 export class AuthModule {}

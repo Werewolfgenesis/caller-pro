@@ -1,21 +1,9 @@
 import { Module } from '@nestjs/common';
-import { StubTelephonyProvider } from './telephony.provider';
-import { StubVoiceAIProvider } from './voice-ai.provider';
-
-export const TELEPHONY_PROVIDER = Symbol('TELEPHONY_PROVIDER');
-export const VOICE_AI_PROVIDER = Symbol('VOICE_AI_PROVIDER');
+import { ElevenLabsModule } from './elevenlabs/elevenlabs.module';
+import { TwilioModule } from './twilio/twilio.module';
 
 @Module({
-  providers: [
-    {
-      provide: TELEPHONY_PROVIDER,
-      useClass: StubTelephonyProvider,
-    },
-    {
-      provide: VOICE_AI_PROVIDER,
-      useClass: StubVoiceAIProvider,
-    },
-  ],
-  exports: [TELEPHONY_PROVIDER, VOICE_AI_PROVIDER],
+  imports: [TwilioModule, ElevenLabsModule],
+  exports: [TwilioModule, ElevenLabsModule],
 })
 export class ProvidersModule {}

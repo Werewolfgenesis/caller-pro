@@ -1,13 +1,12 @@
-import { IsDateString, IsString, MaxLength } from 'class-validator';
+import { IsISO8601, IsString } from 'class-validator';
 
 export class BookMeetingDto {
-  @IsDateString()
+  @IsISO8601()
   meetingStart!: string;
 
-  @IsDateString()
+  @IsISO8601()
   meetingEnd!: string;
 
   @IsString()
-  @MaxLength(255)
   meetingLocation!: string;
 }

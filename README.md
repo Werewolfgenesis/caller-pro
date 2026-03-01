@@ -1,77 +1,120 @@
-# call-orchestrator
+# ai-call-orchestrator
 
-Production-ready NestJS backend that orchestrates referral call sessions for a Lovable/Next.js UI using Supabase Auth/DB/Realtime.
+NestJS backend service that orchestrates outbound referral calls with:
+- Supabase as system of record and tenant auth source
+- Twilio Voice for outbound calls, transfer takeover, and call ending
+- ElevenLabs Conversational AI for transcript-driven state transitions
 
-## Features
+The orchestrator owns deterministic call-state logic and writes directly to
+Supabase `call_sessions` and `transcript_lines` so the UI can update through
+Supabase Realtime.
 
-- Supabase JWT verification via JWKS (`Authorization: Bearer <token>`)
-- Tenant isolation using `organization_id` from `profiles`
-- Call/session persistence in `call_sessions`
-- Realtime transcript persistence in `transcript_lines`
-- Deterministic scripted state machine with Bulgarian intent classification
-- Objection handling and risk escalation (`RISK_HIGH_UNKNOWN`)
-- Mock call simulation (MVP, no Twilio/ElevenLabs needed)
-- Future provider stubs for telephony and voice AI
+## Requirements
+
+- Node.js 20+
+- Existing Supabase tables:
+  - `organizations`
+  - `profiles`
+  - `leads`
+  - `call_sessions`
+  - `transcript_lines`
+
+## Setup
+
+1. Install dependencies:
+   - `npm install`
+2. Copy environment template:
+   - `copy .env.example .env` (Windows)
+   - `cp .env.example .env` (macOS/Linux)
+3. Fill all required env vars.
+4. Start in development:
+   - `npm run start:dev`
+
+## Environment Variables
+
+`README` is synced with `.env.example`:
+
+```env
+PORT=
+NODE_ENV=development
+
+# Supabase
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_JWT_JWKS_URL=
+SUPABASE_JWT_ISSUER=
+SUPABASE_JWT_AUDIENCE=authenticated
+SUPABASE_JWT_SECRET=
+
+# Twilio
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+TWILIO_WEBHOOK_BASE_URL=
+
+# ElevenLabs
+ELEVENLABS_API_KEY=
+ELEVENLABS_AGENT_ID=
+
+# Runtime
+PROVIDER_MODE=mock
+ALLOW_DEV_BYPASS_AUTH=false
+DEV_BYPASS_USER_ID=
+DEV_BYPASS_ORG_ID=
+DEV_BYPASS_ROLE=consultant
+```
+
+## Scripts
+
+- `npm run build` - compile TypeScript into `dist`
+- `npm run start` - run compiled server
+- `npm run start:dev` - run server with ts-node
+- `npm run test` - run jest tests
 
 ## API
 
 - `GET /health`
-- `POST /v1/calls/start?simulate=true|false` body `{ "leadId": "uuid" }`
-- `POST /v1/calls/:id/takeover`
-- `POST /v1/calls/:id/end`
-- `POST /v1/calls/:id/book-meeting` body:
-  - `{ "meetingStart": "ISO", "meetingEnd": "ISO", "meetingLocation": "string" }`
-- `POST /v1/calls/:id/user-message` body `{ "text": "..." }`
+- `POST /v1/calls/start`
+- `POST /v1/calls/:callSessionId/takeover`
+- `POST /v1/calls/:callSessionId/end`
+- `POST /v1/calls/:callSessionId/book-meeting`
+- `POST /v1/calls/:callSessionId/mock-user-says` (only `PROVIDER_MODE=mock`)
 
-All `/v1/calls/*` routes require a valid Supabase JWT.
+All `/v1/calls/*` endpoints require `Authorization: Bearer <supabase_jwt>`.
 
-## Environment
+## Auth flow
 
-Use `.env.example`:
+`SupabaseJwtGuard`:
+- Verifies JWT signature (JWKS URL or derived from Supabase URL, with optional secret mode)
+- Extracts `sub` as user id
+- Loads `profiles` by `user_id = sub`
+- Attaches `request.user = { userId, orgId, role }`
 
-```env
-PORT=8080
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-SUPABASE_JWT_AUDIENCE=authenticated
-SUPABASE_JWT_ISSUER=
-ORCHESTRATOR_PUBLIC_URL=
-SIMULATE_CALLS=true
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_FROM_NUMBER=
-ELEVENLABS_API_KEY=
-```
+If `ALLOW_DEV_BYPASS_AUTH=true`, missing auth header can be bypassed using
+`DEV_BYPASS_USER_ID`, `DEV_BYPASS_ORG_ID`, and `DEV_BYPASS_ROLE`.
 
-## Local Run
+## Provider Modes
 
-1. Install deps:
-   - `npm install`
-2. Configure env:
-   - copy `.env.example` to `.env`
-3. Start service:
-   - `npm run start`
+- `PROVIDER_MODE=mock`
+  - No real Twilio/ElevenLabs traffic
+  - Writes still go to Supabase
+  - Use `POST /v1/calls/:callSessionId/mock-user-says` to inject user utterances
+- `PROVIDER_MODE=live`
+  - Twilio REST call controls are active
+  - ElevenLabs service is scaffolded with integration hooks
 
-Service binds to `PORT` (default `8080`) and host `0.0.0.0`.
+## Twilio Webhooks
 
-## Build + Production
+- `POST /twilio/voice` returns TwiML (MVP stub + TODO for media stream bridge)
+- `POST /twilio/status` consumes Twilio status updates and marks session ended
 
-- Build: `npm run build`
-- Run: `npm run start:prod`
-
-## Railway Deployment
-
-1. Create a Railway project and connect repository.
-2. Set all required env vars from `.env.example`.
-3. Railway start command:
-   - `npm run start:prod`
-4. Railway build command:
-   - `npm run build`
-
-Optional Docker deploy is supported via `Dockerfile`.
+Configure `TWILIO_WEBHOOK_BASE_URL` as a public URL where Twilio can reach this service.
 
 ## Notes
 
-- Script variants are in `src/script/bg_referral_script.json`.
-- Simulation can be globally controlled by `SIMULATE_CALLS` or per call with `?simulate=true|false`.
-- Twilio and ElevenLabs integrations are intentionally stubbed in `src/providers`.
+- State machine and Bulgarian prompt variants live in:
+  - `src/state-machine/state-machine.service.ts`
+  - `src/state-machine/script/bg_referral_script.json`
+- Intent classifier is rule-based MVP:
+  - `src/state-machine/intent-classifier.service.ts`
